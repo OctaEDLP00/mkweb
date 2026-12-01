@@ -4,12 +4,14 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 )
 
 var rootCmd = &cobra.Command{
 	Use:   "mkweb",
-	Short: "mkweb es un creador de proyectos para web",
-	Long:  "mkweb es un creador de proyectos para web (vanilla y phaser, en JavaScript o TypeScript).",
+	Short: i18n.M().RootShort,
+	Long:  i18n.M().RootLong,
 }
 
 // Execute es el punto de entrada del CLI.

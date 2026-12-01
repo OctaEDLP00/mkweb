@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"regexp"
 	"time"
+
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 )
 
 // Managers son los gestores aceptados, en el orden en que se ofrecen.
@@ -31,7 +33,7 @@ var semverRe = regexp.MustCompile(`\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?`)
 func ParseVersion(output string) (string, error) {
 	v := semverRe.FindString(output)
 	if v == "" {
-		return "", fmt.Errorf("no se pudo interpretar la versión en %q", output)
+		return "", fmt.Errorf(i18n.M().PMVersionError, output)
 	}
 	return v, nil
 }
@@ -44,7 +46,7 @@ func Resolve(name string) (string, error) {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, name, "--version").Output()
 	if err != nil {
-		return "", fmt.Errorf("%s no está instalado o no respondió: %w", name, err)
+		return "", fmt.Errorf(i18n.M().PMNotInstalled, name, err)
 	}
 	v, err := ParseVersion(string(out))
 	if err != nil {
@@ -62,7 +64,7 @@ func Install(dir, name string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s install: %w", name, err)
+		return fmt.Errorf(i18n.M().PMInstallError, name, err)
 	}
 	return nil
 }

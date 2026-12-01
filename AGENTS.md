@@ -10,7 +10,7 @@ comportamiento de referencia en `./mkweb.sh` (y su port 1:1 a PowerShell,
 go build ./...   # el binario también: go build -o /tmp/mkweb .
 go vet ./...
 gofmt -l .       # debe salir vacío
-go test ./...    # hoy no hay tests; hay skills go en skills-lock.json si agregás
+go test ./...    # tests en internal/pm, internal/ui e internal/i18n
 ```
 
 `README.md` documenta uso y plantillas; `Makefile` aporta `build install run test vet fmt clean` (`make help` los lista). CI en `.github/workflows/` (`ci.yml`: build+vet+test+gofmt+`bash -n`; `release.yml`: tags `v*` → binarios multi-OS en Releases, versión inyectada por ldflags en `config.Version`).
@@ -46,6 +46,14 @@ go test ./...    # hoy no hay tests; hay skills go en skills-lock.json si agreg�
 - `src/types/index.ts` va dentro de cada árbol `ts/` (no en `common/`).
 
 ## Convenciones y trampas
+
+- **Textos visibles: siempre por `internal/i18n`**, nunca literales en el
+  código. Cada campo nuevo de `i18n.Messages` (`internal/i18n/messages.go`)
+  debe existir en los dos catálogos (`en` y `es`); `TestCatalogComplete`
+  falla si falta uno. El idioma se resuelve una vez por proceso: override en
+  `config.json` (`mkweb lang set`/`setlang`) > locale del sistema
+  (`LC_ALL`/`LC_MESSAGES`/`LANG`/`LANGUAGE`) > inglés. Los ports
+  `mkweb.sh`/`mkweb.ps1` replican la misma precedencia y comandos.
 
 - `internal/ui/prompt.go` usa un único `bufio.Reader` compartido sobre stdin.
   No crees un reader por prompt: el primero buferiza input del segundo y el modo

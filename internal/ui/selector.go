@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 )
 
 // errSelectionAborted indica que el usuario canceló el selector.
-var errSelectionAborted = errors.New("selección cancelada")
+var errSelectionAborted = errors.New(i18n.M().SelectionCancelled)
 
 type selKey int
 
@@ -112,7 +114,7 @@ func readSelKey() selKey {
 // y q/Ctrl+C para cancelar. Requiere TTY en stdin.
 func SelectOption(label string, options []string) (int, error) {
 	if len(options) == 0 {
-		return 0, fmt.Errorf("sin opciones para elegir")
+		return 0, errors.New(i18n.M().NoOptions)
 	}
 	restore, err := setRawMode()
 	if err != nil {
@@ -120,7 +122,7 @@ func SelectOption(label string, options []string) (int, error) {
 	}
 	defer restore()
 
-	fmt.Printf("◇ %s (↑/↓ + Enter, q para salir):\r\n", label)
+	fmt.Printf(i18n.M().SelectorHeader+"\r\n", label)
 	fmt.Print("\x1b[?25l")
 	defer fmt.Print("\x1b[?25h")
 

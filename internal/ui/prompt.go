@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 	"github.com/OctaEDLP00/mkweb/internal/pm"
 	"github.com/OctaEDLP00/mkweb/internal/templates"
 )
@@ -17,7 +18,7 @@ import (
 func PromptTemplate() (string, error) {
 	list := templates.List()
 	if len(list) == 0 {
-		return "", fmt.Errorf("no hay plantillas registradas")
+		return "", errors.New(i18n.M().NoTemplates)
 	}
 
 	if isTTY() {
@@ -25,7 +26,7 @@ func PromptTemplate() (string, error) {
 		for i, t := range list {
 			display[i] = t.Name + "   " + t.Description
 		}
-		idx, err := SelectOption("Template", display)
+		idx, err := SelectOption(i18n.M().TemplateLabel, display)
 		if err == nil {
 			return list[idx].Name, nil
 		}
@@ -36,7 +37,7 @@ func PromptTemplate() (string, error) {
 		Enter()
 	}
 
-	Write(White + "Available templates:" + Reset)
+	Write(White + i18n.M().AvailableTemplates + Reset)
 	for _, t := range list {
 		Write("    " + Purple + t.Name + Reset + "   " + Yellow + t.Description + Reset)
 	}
@@ -46,19 +47,19 @@ func PromptTemplate() (string, error) {
 		names[i] = t.Name
 	}
 	for {
-		fmt.Printf("◇ Template [%s]: ", strings.Join(names, "/"))
+		fmt.Printf(i18n.M().PromptTemplate, strings.Join(names, "/"))
 		template, err := readLine()
 		if err != nil {
-			return "", fmt.Errorf("template is required")
+			return "", errors.New(i18n.M().TemplateRequired)
 		}
 		if template == "" {
-			Error("Template is required")
-			return "", fmt.Errorf("template is required")
+			Error(i18n.M().TemplateRequired)
+			return "", errors.New(i18n.M().TemplateRequired)
 		}
 		if templates.IsValid(template) {
 			return template, nil
 		}
-		Error("Unknown template: " + template + ". Choose one of: " + strings.Join(names, ", "))
+		Error(fmt.Sprintf(i18n.M().UnknownTemplateChoose, template, strings.Join(names, ", ")))
 	}
 }
 
@@ -75,7 +76,7 @@ func readLine() (string, error) {
 // PromptInstall pregunta si se instalan las dependencias con el gestor
 // elegido. Devuelve false ante cualquier respuesta que no sea afirmativa.
 func PromptInstall(pmName string) (bool, error) {
-	fmt.Printf("◇ Install dependencies with %s now? [y/N]: ", pmName)
+	fmt.Printf(i18n.M().PromptInstall, pmName)
 	ans, err := readLine()
 	if err != nil {
 		return false, err
@@ -93,7 +94,7 @@ func PromptInstall(pmName string) (bool, error) {
 // de texto.
 func PromptPackageManager() (string, error) {
 	if isTTY() {
-		idx, err := SelectOption("Package manager", pm.Managers)
+		idx, err := SelectOption(i18n.M().PMLabel, pm.Managers)
 		if err == nil {
 			return pm.Managers[idx], nil
 		}
@@ -103,40 +104,40 @@ func PromptPackageManager() (string, error) {
 		// Si el modo raw no está disponible, se cae al prompt de texto.
 		Enter()
 	}
-	Write(White + "Available package managers:" + Reset)
+	Write(White + i18n.M().AvailablePMs + Reset)
 	for _, m := range pm.Managers {
 		Write("    " + Purple + m + Reset)
 	}
 	Enter()
 	for {
-		fmt.Printf("◇ Package manager [%s]: ", strings.Join(pm.Managers, "/"))
+		fmt.Printf(i18n.M().PromptPM, strings.Join(pm.Managers, "/"))
 		name, err := readLine()
 		if err != nil {
-			return "", fmt.Errorf("package manager is required")
+			return "", errors.New(i18n.M().PMRequired)
 		}
 		if name == "" {
-			Error("Package manager is required")
-			return "", fmt.Errorf("package manager is required")
+			Error(i18n.M().PMRequired)
+			return "", errors.New(i18n.M().PMRequired)
 		}
 		if pm.IsValid(name) {
 			return name, nil
 		}
-		Error("Unknown package manager: " + name + ". Choose one of: " + strings.Join(pm.Managers, ", "))
+		Error(fmt.Sprintf(i18n.M().UnknownPMChoose, name, strings.Join(pm.Managers, ", ")))
 	}
 }
 
 // PromptProjectName pregunta el nombre del proyecto
 // (equivale a prompt_project_name() en mkweb.sh).
 func PromptProjectName() (string, error) {
-	fmt.Print("◇ Project name: ")
+	fmt.Print(i18n.M().PromptProjectName)
 	name, err := readLine()
 	if err != nil {
-		Error("Project name is required")
-		return "", fmt.Errorf("project name is required")
+		Error(i18n.M().ProjectNameRequired)
+		return "", errors.New(i18n.M().ProjectNameRequired)
 	}
 	if strings.TrimSpace(name) == "" {
-		Error("Project name is required")
-		return "", fmt.Errorf("project name is required")
+		Error(i18n.M().ProjectNameRequired)
+		return "", errors.New(i18n.M().ProjectNameRequired)
 	}
 	return name, nil
 }

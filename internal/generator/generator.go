@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 	"github.com/OctaEDLP00/mkweb/internal/templates"
 	"github.com/OctaEDLP00/mkweb/internal/templates/variants"
 	_ "github.com/OctaEDLP00/mkweb/internal/templates/variants/phaser"
@@ -27,8 +28,8 @@ func Generate(opts Options) error {
 	root := opts.ProjectName
 	vars := templates.Vars{ProjectName: opts.ProjectName, Template: tpl.Name, PackageManager: opts.PackageManager}
 
-	ui.Info(fmt.Sprintf("%s template selected", tpl.Name))
-	ui.Info(fmt.Sprintf("project folder: %s", opts.ProjectName))
+	ui.Info(fmt.Sprintf(i18n.M().TemplateSelected, tpl.Name))
+	ui.Info(fmt.Sprintf(i18n.M().ProjectFolder, opts.ProjectName))
 
 	// 1. Crear carpetas de la plantilla.
 	for _, folder := range tpl.Folders {
@@ -44,7 +45,7 @@ func Generate(opts Options) error {
 	}
 	own, err := tpl.Files(vars)
 	if err != nil {
-		return fmt.Errorf("template %s: %w", tpl.Name, err)
+		return fmt.Errorf(i18n.M().TemplateError, tpl.Name, err)
 	}
 	for rel, content := range own {
 		all[rel] = content
@@ -53,7 +54,7 @@ func Generate(opts Options) error {
 	// 3. Escribir todos los archivos.
 	for rel, content := range all {
 		if err := WriteFile(root, rel, content); err != nil {
-			return fmt.Errorf("write %s: %w", rel, err)
+			return fmt.Errorf(i18n.M().WriteError, rel, err)
 		}
 	}
 
@@ -62,6 +63,6 @@ func Generate(opts Options) error {
 		return err
 	}
 
-	ui.Success(fmt.Sprintf("Project '%s' created with template '%s'", opts.ProjectName, tpl.Name))
+	ui.Success(fmt.Sprintf(i18n.M().ProjectCreated, opts.ProjectName, tpl.Name))
 	return nil
 }

@@ -1,5 +1,5 @@
 # ============ Parameters ===============
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param (
   [alias('T')]
   [ValidateSet("vanilla", "vanilla-ts", "phaser", "phaser-ts")]
@@ -13,7 +13,9 @@ param (
   [alias('I')]
   [switch]$Install,
   [alias('H')]
-  [switch]$Help
+  [switch]$Help,
+  [Parameter(ValueFromRemainingArguments = $true)]
+  [string[]]$Arguments
 )
 
 # ============ Enums & Classes ===============
@@ -190,12 +192,254 @@ $script:Templates = @{
   )
 }
 
+# ============ i18n ===============
+# Mismo criterio que el CLI en Go: override en config.json (lo escribe
+# `mkweb lang set` / `mkweb setlang`) > locale del sistema > inglés.
+
+$script:LangCode = 'en'
+
+$script:MessagesEn = @{
+  banner_tagline             = 'mkweb is a project creator for the web'
+  usage_title                = 'USAGE'
+  templates_title            = 'TEMPLATES'
+  options_title              = 'OPTIONS'
+  examples_title             = 'EXAMPLES'
+  lang_title                 = 'LANGUAGE'
+  opt_name                   = 'Project name'
+  opt_template               = 'Project template'
+  opt_pm                     = 'Package manager'
+  opt_install                = 'Install dependencies with selected package manager'
+  opt_help                   = 'Show this help panel'
+  help_lang                  = 'Set the CLI language'
+  help_lang_get              = 'Show the current language'
+  project_name_prompt        = 'Project name: '
+  template_prompt            = 'Project template: '
+  pm_prompt                  = 'Package manager: '
+  unknown_template           = 'Unknown template: {0}'
+  available_templates        = 'Available templates: {0}'
+  unknown_pm                 = 'Unknown package manager: {0}'
+  available_pms              = 'Available package managers: {0}'
+  install_prompt             = 'Install dependencies? (y/n): '
+  install_invalid_answer     = 'Please answer yes (y) or no (n)'
+  dir_exists                 = 'Project directory already exists: {0}'
+  project_dir_created        = 'Project directory created'
+  files_generated            = '{0} project files generated'
+  project_created            = "Project '{0}' created with template '{1}'"
+  template_selected          = '{0} template selected'
+  project_folder             = 'Project folder: {0}'
+  package_manager            = 'Package manager: {0}'
+  cancelled_by_user          = 'Operation cancelled by user'
+  pm_not_found               = 'Package manager not found: {0}'
+  installing_dependencies    = 'Installing dependencies with {0}...'
+  failed_to_start_pm         = 'Failed to start package manager process'
+  pm_exit_code               = 'Package manager exited with code {0}'
+  dependencies_installed     = 'Dependencies installed successfully'
+  unsupported_project_language = 'Unsupported project language: {0}'
+  unsupported_project_engine = 'Unsupported project engine: {0}'
+  duplicate_file             = 'Duplicate project file: {0}'
+  lang_set_success           = 'Language set to: {0}'
+  lang_get_current           = 'Current language: {0}'
+  lang_unsupported           = 'Unsupported language: {0}. Available: {1}'
+  lang_usage                 = 'Usage: ./mkweb.ps1 lang [set|get]  |  ./mkweb.ps1 setlang <lang>'
+  unknown_argument           = 'Unknown argument: {0}'
+}
+
+$script:MessagesEs = @{
+  banner_tagline             = 'mkweb es un creador de proyectos para web'
+  usage_title                = 'USO'
+  templates_title            = 'PLANTILLAS'
+  options_title              = 'OPCIONES'
+  examples_title             = 'EJEMPLOS'
+  lang_title                 = 'IDIOMA'
+  opt_name                   = 'Nombre del proyecto'
+  opt_template               = 'Plantilla del proyecto'
+  opt_pm                     = 'Gestor de paquetes'
+  opt_install                = 'Instalar dependencias con el gestor elegido'
+  opt_help                   = 'Mostrar esta ayuda'
+  help_lang                  = 'Establecer el idioma del CLI'
+  help_lang_get              = 'Mostrar el idioma actual'
+  project_name_prompt        = 'Nombre del proyecto: '
+  template_prompt            = 'Plantilla del proyecto: '
+  pm_prompt                  = 'Gestor de paquetes: '
+  unknown_template           = 'Plantilla desconocida: {0}'
+  available_templates        = 'Plantillas disponibles: {0}'
+  unknown_pm                 = 'Gestor de paquetes desconocido: {0}'
+  available_pms              = 'Gestores de paquetes disponibles: {0}'
+  install_prompt             = '¿Instalar dependencias? (s/n): '
+  install_invalid_answer     = 'Respondé sí (s) o no (n)'
+  dir_exists                 = 'El directorio del proyecto ya existe: {0}'
+  project_dir_created        = 'Directorio del proyecto creado'
+  files_generated            = '{0} archivos del proyecto generados'
+  project_created            = "Proyecto '{0}' creado con la plantilla '{1}'"
+  template_selected          = 'plantilla {0} seleccionada'
+  project_folder             = 'Carpeta del proyecto: {0}'
+  package_manager            = 'Gestor de paquetes: {0}'
+  cancelled_by_user          = 'Operación cancelada por el usuario'
+  pm_not_found               = 'Gestor de paquetes no encontrado: {0}'
+  installing_dependencies    = 'Instalando dependencias con {0}...'
+  failed_to_start_pm         = 'No se pudo iniciar el proceso del gestor de paquetes'
+  pm_exit_code               = 'El gestor de paquetes terminó con código {0}'
+  dependencies_installed     = 'Dependencias instaladas correctamente'
+  unsupported_project_language = 'Lenguaje de proyecto no soportado: {0}'
+  unsupported_project_engine = 'Motor de proyecto no soportado: {0}'
+  duplicate_file             = 'Archivo de proyecto duplicado: {0}'
+  lang_set_success           = 'Idioma establecido: {0}'
+  lang_get_current           = 'Idioma actual: {0}'
+  lang_unsupported           = 'Idioma no soportado: {0}. Disponibles: {1}'
+  lang_usage                 = 'Uso: ./mkweb.ps1 lang [set|get]  |  ./mkweb.ps1 setlang <lang>'
+  unknown_argument           = 'Argumento desconocido: {0}'
+}
+
+# Ruta del config.json por SO (equivalente a os.UserConfigDir en Go).
+function Get-ConfigPath {
+  if ($env:XDG_CONFIG_HOME) {
+    $base = $env:XDG_CONFIG_HOME
+  }
+  elseif ($env:OS -eq 'Windows_NT') {
+    $base = $env:APPDATA
+  }
+  elseif ($IsMacOS) {
+    $base = Join-Path $HOME 'Library/Application Support'
+  }
+  else {
+    $base = Join-Path $HOME '.config'
+  }
+  return (Join-Path (Join-Path $base 'mkweb') 'config.json')
+}
+
+# Normaliza "es_ES.UTF-8", "es-AR" o "ES" a "es"; falla si no está soportado.
+function ConvertTo-LanguageCode {
+  param (
+    [Parameter(Mandatory)]
+    [string]$Tag
+  )
+
+  $tag = $Tag.Trim().ToLowerInvariant()
+  $tag = ($tag -split '\.')[0]
+  $tag = ($tag -split '@')[0]
+  $tag = $tag -replace '-', '_'
+  $tag = ($tag -split '_')[0]
+
+  switch ($tag) {
+    'en' { return 'en' }
+    'es' { return 'es' }
+    default { throw "Unsupported language: $Tag" }
+  }
+}
+
+function Get-SavedLanguage {
+  $path = Get-ConfigPath
+
+  if (-not (Test-Path -LiteralPath $path)) {
+    return $null
+  }
+
+  try {
+    $config = Get-Content -LiteralPath $path -Raw -ErrorAction Stop |
+      ConvertFrom-Json
+  }
+  catch {
+    return $null
+  }
+
+  if (-not $config.language) {
+    return $null
+  }
+
+  try {
+    return (ConvertTo-LanguageCode $config.language)
+  }
+  catch {
+    return $null
+  }
+}
+
+function Get-SystemLanguage {
+  foreach ($key in @('LC_ALL', 'LC_MESSAGES', 'LANG', 'LANGUAGE')) {
+    $value = [Environment]::GetEnvironmentVariable($key)
+    if (-not $value) { continue }
+
+    # LANGUAGE puede ser una lista de prioridad separada por ":".
+    foreach ($part in $value.Split(':')) {
+      try {
+        return (ConvertTo-LanguageCode $part)
+      }
+      catch {
+        continue
+      }
+    }
+  }
+  return 'en'
+}
+
+function Resolve-Language {
+  $saved = Get-SavedLanguage
+  if ($saved) { return $saved }
+  return (Get-SystemLanguage)
+}
+
+function Get-LocalizedText {
+  param (
+    [Parameter(Mandatory)]
+    [string]$Key,
+
+    [object[]]$Values = @()
+  )
+
+  $catalog = if ($script:LangCode -eq 'es') {
+    $script:MessagesEs
+  }
+  else {
+    $script:MessagesEn
+  }
+
+  $text = $catalog[$Key]
+  if ($null -eq $text) { return $Key }
+  if ($Values.Count -eq 0) { return $text }
+  return ($text -f $Values)
+}
+
+# Guarda el idioma en config.json y lo activa (el mensaje de éxito sale en
+# el idioma nuevo).
+function Set-Language {
+  param (
+    [Parameter(Mandatory)]
+    [string]$Tag
+  )
+
+  try {
+    $code = ConvertTo-LanguageCode $Tag
+  }
+  catch {
+    Write-LogMessage error (Get-LocalizedText 'lang_unsupported' @($Tag, 'en, es'))
+    exit 1
+  }
+
+  $path = Get-ConfigPath
+  $directory = Split-Path -Path $path -Parent
+
+  if (-not (Test-Path -LiteralPath $directory)) {
+    New-Item -Path $directory -ItemType Directory -Force | Out-Null
+  }
+
+  # Mismo formato que escribe el CLI en Go.
+  $content = "{`n  `"language`": `"$code`"`n}`n"
+  [System.IO.File]::WriteAllText(
+    $path,
+    $content,
+    [System.Text.UTF8Encoding]::new($false)
+  )
+
+  $script:LangCode = $code
+  Write-Host (Get-LocalizedText 'lang_set_success' @($code))
+}
+
 # ============ Function Utils ===============
 
 function Assert-NotCancelled {
   if ([MkwebCancellation]::IsCancelled) {
     throw [System.OperationCanceledException]::new(
-      'Operation cancelled by user'
+      (Get-LocalizedText 'cancelled_by_user')
     )
   }
 }
@@ -259,18 +503,18 @@ function Show-Banner {
   Write-Color "| | | | | |   <  \ V  V /  __/ |_) |" DarkGray
   Write-Color "|_| |_| |_|_|\_\  \_/\_/ \___|_.__/ " DarkGray
   Write-Host
-  Write-Color "mkweb is a project creator for the web" DarkGray
+  Write-Color (Get-LocalizedText 'banner_tagline') DarkGray
   Write-Host
 }
 
 function Show-Usage {
-  Write-Color "USAGE" White
+  Write-Color (Get-LocalizedText 'usage_title') White
   Write-Host
   Write-Color "    ./mkweb.ps1 ", "-Template ", "<template> ", "-Name ", "<name> ", "-Pm ", "<package_manager>" Cyan, DarkGray, White, DarkGray, White, DarkGray, White
 }
 
 function Show-Templates {
-  Write-Color "TEMPLATES" White
+  Write-Color (Get-LocalizedText 'templates_title') White
   Write-Host
   Write-Color "    vanilla", "     # Vanilla", " JavaScript" DarkMagenta, DarkGray, Yellow
   Write-Color "    phaser", "      # Phaser", " JavaScript" DarkMagenta, DarkGray, Yellow
@@ -279,17 +523,22 @@ function Show-Templates {
 }
 
 function Show-Options {
-  Write-Color "OPTIONS" White
+  Write-Color (Get-LocalizedText 'options_title') White
   Write-Host
-  Write-Color "    -N, -Name ", "<name>          ", "# Project name" DarkGray, White, DarkGray
-  Write-Color "    -T, -Template ", "<template>  ", "# Project template (vanilla|phaser|vanilla-ts|phaser-ts)" DarkGray, White, DarkGray
-  Write-Color "    -P, -Pm ", "<value>", "           # Package manager (pnpm|npm|yarn|bun|nube|nub|utoo|upm)" DarkGray, White, DarkGray
-  Write-Color "    -I, -Install              # Install dependencies with selected package manager" DarkGray
-  Write-Color "    -H, -Help                 # Show this help panel" DarkGray
+  Write-Color "    -N, -Name ", "<name>          ", "# $(Get-LocalizedText 'opt_name')" DarkGray, White, DarkGray
+  Write-Color "    -T, -Template ", "<template>  ", "# $(Get-LocalizedText 'opt_template') (vanilla|phaser|vanilla-ts|phaser-ts)" DarkGray, White, DarkGray
+  Write-Color "    -P, -Pm ", "<value>", "           # $(Get-LocalizedText 'opt_pm') (pnpm|npm|yarn|bun|nube|nub|utoo|upm)" DarkGray, White, DarkGray
+  Write-Color "    -I, -Install              # $(Get-LocalizedText 'opt_install')" DarkGray
+  Write-Color "    -H, -Help                 # $(Get-LocalizedText 'opt_help')" DarkGray
+  Write-Host
+  Write-Color (Get-LocalizedText 'lang_title') White
+  Write-Host
+  Write-Color "    lang set <en|es>          # $(Get-LocalizedText 'help_lang')" DarkGray
+  Write-Color "    lang get                  # $(Get-LocalizedText 'help_lang_get')" DarkGray
 }
 
 function Show-Examples {
-  Write-Color "EXAMPLES" White
+  Write-Color (Get-LocalizedText 'examples_title') White
   Write-Host
   Write-Color "    ./mkweb.ps1 ", "-T ", "vanilla ", "-N ", "my-project" Cyan, DarkGray, White, DarkGray, White
   Write-Color "    ./mkweb.ps1 ", "-T ", "phaser-ts ", "-N ", "my-game" Cyan, DarkGray, White, DarkGray, White
@@ -495,7 +744,7 @@ function Resolve-ProjectName {
   param (
     [string]$Value
   )
-  if (-not $Value) { $Value = Read-ConsoleLine 'Project name: ' }
+  if (-not $Value) { $Value = Read-ConsoleLine (Get-LocalizedText 'project_name_prompt') }
   return $Value
 }
 
@@ -506,11 +755,11 @@ function Resolve-ProjectTemplate {
   )
 
   while ($true) {
-    if (-not $Value) { $Value = Read-ConsoleLine 'Project template: ' }
+    if (-not $Value) { $Value = Read-ConsoleLine (Get-LocalizedText 'template_prompt') }
     $Value = $Value.Trim().ToLowerInvariant()
     if ($Value -in $script:AllowedTemplates) { return $Value }
-    Write-LogMessage warning "Unknown template: $Value"
-    Write-LogMessage info "Available templates: $($script:AllowedTemplates -join ', ')"
+    Write-LogMessage warning (Get-LocalizedText 'unknown_template' @($Value))
+    Write-LogMessage info (Get-LocalizedText 'available_templates' @(($script:AllowedTemplates -join ', ')))
     $Value = $null
   }
 }
@@ -522,11 +771,11 @@ function Resolve-PackageManager {
   )
 
   while ($true) {
-    if (-not $Value) { $Value = Read-ConsoleLine 'Package manager: ' }
+    if (-not $Value) { $Value = Read-ConsoleLine (Get-LocalizedText 'pm_prompt') }
     $Value = $Value.Trim().ToLowerInvariant()
     if ($Value -in $script:AllowedPackageManagers) { return $Value }
-    Write-LogMessage warning "Unknown package manager: $Value"
-    Write-LogMessage info "Available package managers: $($script:AllowedPackageManagers -join ', ')"
+    Write-LogMessage warning (Get-LocalizedText 'unknown_pm' @($Value))
+    Write-LogMessage info (Get-LocalizedText 'available_pms' @(($script:AllowedPackageManagers -join ', ')))
     $Value = $null
   }
 }
@@ -547,11 +796,11 @@ function Resolve-Install {
   }
 
   while ($true) {
-    $answer = Read-ConsoleLine 'Install dependencies? (y/n): '
+    $answer = Read-ConsoleLine (Get-LocalizedText 'install_prompt')
     $answer = $answer.Trim().ToLowerInvariant()
 
     switch ($answer) {
-      { $_ -in @('y', 'yes') } {
+      { $_ -in @('y', 'yes', 's', 'si', 'sí') } {
         return $true
       }
 
@@ -560,7 +809,7 @@ function Resolve-Install {
       }
 
       default {
-        Write-LogMessage warning 'Please answer yes (y) or no (n)'
+        Write-LogMessage warning (Get-LocalizedText 'install_invalid_answer')
       }
     }
   }
@@ -590,7 +839,7 @@ function Get-ProjectSourceFiles {
       }
 
       default {
-        throw "Unsupported project language: $($Context.Template.Language)"
+        throw (Get-LocalizedText 'unsupported_project_language' @($Context.Template.Language))
       }
     }
 
@@ -604,7 +853,7 @@ function Get-ProjectSourceFiles {
       }
 
       default {
-        throw "Unsupported project engine: $($Context.Template.Engine)"
+        throw (Get-LocalizedText 'unsupported_project_engine' @($Context.Template.Engine))
       }
     }
   )
@@ -612,7 +861,7 @@ function Get-ProjectSourceFiles {
   foreach ($source in $sources) {
     foreach ($path in @($source.Keys)) {
       if ($files.ContainsKey($path)) {
-        throw "Duplicate project file: $path"
+        throw (Get-LocalizedText 'duplicate_file' @($path))
       }
 
       $files[$path] = $source[$path]
@@ -630,12 +879,12 @@ function New-ProjectDirectory {
   )
 
   if (Test-Path -LiteralPath $Context.ProjectPath) {
-    throw "Project directory already exists: $($Context.ProjectPath)"
+    throw (Get-LocalizedText 'dir_exists' @($Context.ProjectPath))
   }
 
   New-Item -Path $Context.ProjectPath -ItemType Directory -ErrorAction Stop | Out-Null
 
-  Write-LogMessage success 'Project directory created'
+  Write-LogMessage success (Get-LocalizedText 'project_dir_created')
 }
 
 function Write-ProjectFiles {
@@ -665,7 +914,7 @@ function Write-ProjectFiles {
     )
   }
 
-  Write-LogMessage success "$($Files.Count) project files generated"
+  Write-LogMessage success (Get-LocalizedText 'files_generated' @($Files.Count))
 }
 
 function Invoke-ProjectGenerator {
@@ -677,7 +926,7 @@ function Invoke-ProjectGenerator {
   New-ProjectDirectory -Context $Context
   $files = Get-ProjectSourceFiles -Context $Context
   Write-ProjectFiles -Context $Context -Files $files
-  Write-LogMessage success "Project '$($Context.Name)' created with template $($Context.Template.Name)"
+  Write-LogMessage success (Get-LocalizedText 'project_created' @($Context.Name, $Context.Template.Name))
 }
 
 function Invoke-PackageManagerInstall {
@@ -693,7 +942,7 @@ function Invoke-PackageManagerInstall {
     -ErrorAction SilentlyContinue
 
   if (-not $command) {
-    throw "Package manager not found: $($Context.PackageManager)"
+    throw (Get-LocalizedText 'pm_not_found' @($Context.PackageManager))
   }
 
   $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
@@ -709,11 +958,11 @@ function Invoke-PackageManagerInstall {
 
   $stdoutTask = $null
 
-  Write-LogMessage info "Installing dependencies with $($Context.PackageManager)..."
+  Write-LogMessage info (Get-LocalizedText 'installing_dependencies' @($Context.PackageManager))
 
   try {
     if (-not $process.Start()) {
-      throw 'Failed to start package manager process'
+      throw (Get-LocalizedText 'failed_to_start_pm')
     }
 
     $stdoutTask = $process.StandardOutput.ReadToEndAsync()
@@ -726,10 +975,10 @@ function Invoke-PackageManagerInstall {
     $process.WaitForExit()
 
     if ($process.ExitCode -ne 0) {
-      throw "Package manager exited with code $($process.ExitCode)"
+      throw (Get-LocalizedText 'pm_exit_code' @($process.ExitCode))
     }
 
-    Write-LogMessage success 'Dependencies installed successfully'
+    Write-LogMessage success (Get-LocalizedText 'dependencies_installed')
   }
   catch [System.OperationCanceledException] {
     if (-not $process.HasExited) {
@@ -1155,7 +1404,7 @@ export class Preloader extends Scene {
     }
 
     default {
-      throw "Unsupported project engine: $($Context.Template.Engine)"
+      throw (Get-LocalizedText 'unsupported_project_engine' @($Context.Template.Engine))
     }
   }
 
@@ -1479,7 +1728,7 @@ export class Preloader extends Scene {
     }
 
     default {
-      throw "Unsupported project engine: $($Context.Template.Engine)"
+      throw (Get-LocalizedText 'unsupported_project_engine' @($Context.Template.Engine))
     }
   }
 
@@ -1557,9 +1806,9 @@ function Invoke-Main {
       $projectTemplate
     )
 
-    Write-LogMessage info "$($templateKey.Split('-') -join ' ') template selected"
-    Write-LogMessage info "Project folder: $($context.ProjectPath.Split([char[]]@('/'))[-1])"
-    Write-LogMessage info "Package manager: $($context.PackageManager)"
+    Write-LogMessage info (Get-LocalizedText 'template_selected' @($templateKey))
+    Write-LogMessage info (Get-LocalizedText 'project_folder' @($context.ProjectPath.Split([char[]]@('/'))[-1]))
+    Write-LogMessage info (Get-LocalizedText 'package_manager' @($context.PackageManager))
 
     Invoke-ProjectGenerator -Context $context
 
@@ -1575,7 +1824,7 @@ function Invoke-Main {
 
   }
   catch [System.OperationCanceledException] {
-    Write-LogMessage warning 'Operation cancelled by user'
+    Write-LogMessage warning (Get-LocalizedText 'cancelled_by_user')
     return
   }
   finally {
@@ -1584,6 +1833,59 @@ function Invoke-Main {
 }
 
 # ============ Execution ===============
+
+$script:LangCode = Resolve-Language
+
+# Comandos de idioma: `lang set <lang>`, `lang get` y `setlang <lang>`.
+$positional = @($Arguments)
+if ($positional.Count -gt 0 -and $null -ne $positional[0]) {
+  switch ($positional[0].ToLowerInvariant()) {
+    'lang' {
+      $subCommand = if ($positional.Count -ge 2) {
+        $positional[1].ToLowerInvariant()
+      }
+      else {
+        ''
+      }
+
+      switch ($subCommand) {
+        'set' {
+          if ($positional.Count -lt 3) {
+            Write-LogMessage error (Get-LocalizedText 'lang_usage')
+            exit 1
+          }
+          Set-Language $positional[2]
+          exit 0
+        }
+
+        'get' {
+          Write-Host (Get-LocalizedText 'lang_get_current' @($script:LangCode))
+          exit 0
+        }
+
+        default {
+          Write-LogMessage error (Get-LocalizedText 'lang_usage')
+          exit 1
+        }
+      }
+    }
+
+    'setlang' {
+      if ($positional.Count -lt 2) {
+        Write-LogMessage error (Get-LocalizedText 'lang_usage')
+        exit 1
+      }
+      Set-Language $positional[1]
+      exit 0
+    }
+
+    default {
+      Write-LogMessage error (Get-LocalizedText 'unknown_argument' @($positional[0]))
+      Show-Help
+      exit 1
+    }
+  }
+}
 
 $interactiveMode = -not ($Name -and $Template -and $Pm)
 

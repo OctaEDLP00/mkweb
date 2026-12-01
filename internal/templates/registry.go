@@ -3,6 +3,8 @@ package templates
 import (
 	"fmt"
 	"sort"
+
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 )
 
 var registry = map[string]Template{}
@@ -16,7 +18,7 @@ func Register(t Template) {
 func Get(name string) (Template, error) {
 	t, ok := registry[name]
 	if !ok {
-		return Template{}, fmt.Errorf("unknown template: %s", name)
+		return Template{}, fmt.Errorf(i18n.M().UnknownTemplate, name)
 	}
 	return t, nil
 }

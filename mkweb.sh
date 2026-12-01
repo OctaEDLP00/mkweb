@@ -43,6 +43,174 @@ declare IS_TYPESCRIPT=0
 declare PROJECT_FOLDER=""
 declare PROJECT_NAME=""
 declare TEMPLATE=""
+declare LANG_CODE=""
+
+# ======== i18n =========
+# Mismo criterio que el CLI en Go: override en config.json (lo escribe
+# `mkweb lang set` / `mkweb setlang`) > locale del sistema > inglés.
+
+config_path() {
+  local base
+  if [[ -n "${XDG_CONFIG_HOME:-}" ]]; then
+    base="$XDG_CONFIG_HOME"
+  elif [[ "$(uname -s 2>/dev/null)" == "Darwin" ]]; then
+    base="$HOME/Library/Application Support"
+  else
+    base="$HOME/.config"
+  fi
+  printf '%s/mkweb/config.json' "$base"
+}
+
+# Normaliza "es_ES.UTF-8", "es-AR" o "ES" a "es" (o "en"); falla si no
+# está soportado.
+normalize_lang() {
+  local tag
+  tag="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  tag="${tag%%.*}"
+  tag="${tag%%@*}"
+  tag="${tag//-/_}"
+  tag="${tag%%_*}"
+  case "$tag" in
+    en) printf 'en' ;;
+    es) printf 'es' ;;
+    *) return 1 ;;
+  esac
+}
+
+saved_lang() {
+  local path line
+  path="$(config_path)"
+  [[ -f "$path" ]] || return 1
+  line="$(sed -n 's/.*"language"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$path" | head -n 1)"
+  [[ -n "$line" ]] || return 1
+  normalize_lang "$line"
+}
+
+detect_lang() {
+  local key value part
+  for key in LC_ALL LC_MESSAGES LANG LANGUAGE; do
+    value="${!key:-}"
+    [[ -n "$value" ]] || continue
+    local IFS=':'
+    for part in $value; do
+      if normalize_lang "$part"; then return 0; fi
+    done
+    unset IFS
+  done
+  printf 'en'
+}
+
+resolve_lang() {
+  local saved
+  if saved="$(saved_lang 2>/dev/null)" && [[ -n "$saved" ]]; then
+    LANG_CODE="$saved"
+  else
+    LANG_CODE="$(detect_lang)"
+  fi
+}
+
+# t KEY [args...] -> mensaje traducido (usa printf con los args).
+t() {
+  local key="$1"
+  shift
+  if [[ "$LANG_CODE" == "es" ]]; then
+    msg_es "$key" "$@"
+  else
+    msg_en "$key" "$@"
+  fi
+}
+
+msg_en() {
+  local key="$1"
+  shift
+  case "$key" in
+    exiting) printf '%s' "Exiting..." ;;
+    banner_tagline) printf '%s' "mkweb is a web project scaffolder" ;;
+    usage) printf '%s' "Usage" ;;
+    templates_title) printf '%s' "Templates:" ;;
+    options_title) printf '%s' "Options:" ;;
+    opt_template) printf '%s' "Project template" ;;
+    opt_name) printf '%s' "Project name" ;;
+    opt_help) printf '%s' "Show this help panel" ;;
+    lang_title) printf '%s' "Language:" ;;
+    help_lang) printf '%s' "Set the CLI language" ;;
+    help_lang_get) printf '%s' "Show the current language" ;;
+    examples_title) printf '%s' "Examples:" ;;
+    available_templates) printf '%s' "Available templates:" ;;
+    prompt_template) printf '◇ Template [%s]: ' "$1" ;;
+    template_required) printf '%s' "Template is required" ;;
+    unknown_template_choose) printf 'Unknown template: %s. Choose one of: %s' "$1" "$2" ;;
+    project_name_prompt) printf '%s' "◇ Project name: " ;;
+    project_name_required) printf '%s' "Project name is required" ;;
+    dir_exists) printf 'Directory already exists: %s' "$1" ;;
+    template_selected) printf '%s template selected' "$1" ;;
+    project_folder) printf 'project folder: %s' "$1" ;;
+    project_created) printf "Project '%s' created with template '%s'" "$1" "$2" ;;
+    unknown_template) printf 'Unknown template: %s' "$1" ;;
+    option_requires_arg) printf 'Option %s requires an argument' "$1" ;;
+    unknown_option) printf 'Unknown option: %s' "$1" ;;
+    unknown_argument) printf 'Unknown argument: %s' "$1" ;;
+    lang_set_success) printf 'Language set to: %s' "$1" ;;
+    lang_get_current) printf 'Current language: %s' "$1" ;;
+    lang_unsupported) printf 'Unsupported language: %s. Available: %s' "$1" "$2" ;;
+    lang_usage) printf '%s' "Usage: ./mkweb lang [set|get]  |  ./mkweb setlang <lang>" ;;
+    *) printf '%s' "$key" ;;
+  esac
+}
+
+msg_es() {
+  local key="$1"
+  shift
+  case "$key" in
+    exiting) printf '%s' "Saliendo..." ;;
+    banner_tagline) printf '%s' "mkweb es un creador de proyectos para web" ;;
+    usage) printf '%s' "Uso" ;;
+    templates_title) printf '%s' "Plantillas:" ;;
+    options_title) printf '%s' "Opciones:" ;;
+    opt_template) printf '%s' "Plantilla del proyecto" ;;
+    opt_name) printf '%s' "Nombre del proyecto" ;;
+    opt_help) printf '%s' "Mostrar esta ayuda" ;;
+    lang_title) printf '%s' "Idioma:" ;;
+    help_lang) printf '%s' "Establecer el idioma del CLI" ;;
+    help_lang_get) printf '%s' "Mostrar el idioma actual" ;;
+    examples_title) printf '%s' "Ejemplos:" ;;
+    available_templates) printf '%s' "Plantillas disponibles:" ;;
+    prompt_template) printf '◇ Plantilla [%s]: ' "$1" ;;
+    template_required) printf '%s' "La plantilla es obligatoria" ;;
+    unknown_template_choose) printf 'Plantilla desconocida: %s. Elegí una de: %s' "$1" "$2" ;;
+    project_name_prompt) printf '%s' "◇ Nombre del proyecto: " ;;
+    project_name_required) printf '%s' "El nombre del proyecto es obligatorio" ;;
+    dir_exists) printf 'El directorio ya existe: %s' "$1" ;;
+    template_selected) printf 'plantilla %s seleccionada' "$1" ;;
+    project_folder) printf 'carpeta del proyecto: %s' "$1" ;;
+    project_created) printf "Proyecto '%s' creado con la plantilla '%s'" "$1" "$2" ;;
+    unknown_template) printf 'Plantilla desconocida: %s' "$1" ;;
+    option_requires_arg) printf 'La opción %s requiere un argumento' "$1" ;;
+    unknown_option) printf 'Opción desconocida: %s' "$1" ;;
+    unknown_argument) printf 'Argumento desconocido: %s' "$1" ;;
+    lang_set_success) printf 'Idioma establecido: %s' "$1" ;;
+    lang_get_current) printf 'Idioma actual: %s' "$1" ;;
+    lang_unsupported) printf 'Idioma no soportado: %s. Disponibles: %s' "$1" "$2" ;;
+    lang_usage) printf '%s' "Uso: ./mkweb lang [set|get]  |  ./mkweb setlang <lang>" ;;
+    *) printf '%s' "$key" ;;
+  esac
+}
+
+# set_language LANG: valida, guarda en config.json y cambia el idioma del
+# proceso (el mensaje de éxito sale en el idioma nuevo).
+set_language() {
+  local normalized path
+  if ! normalized="$(normalize_lang "$1")"; then
+    error "$(t lang_unsupported "$1" "en, es")"
+    exit 1
+  fi
+  path="$(config_path)"
+  mkdir -p "$(dirname "$path")"
+  printf '{\n  "language": "%s"\n}\n' "$normalized" > "$path"
+  LANG_CODE="$normalized"
+  printf '%s\n' "$(t lang_set_success "$normalized")"
+}
+
 # ======== helpers =========
 
 enter() {
@@ -70,7 +238,7 @@ info() {
 }
 
 ctrl_c() {
-  info "\n${yellow}[*]${reset}${white} Saliendo...${reset}"
+  info "\n${yellow}[*]${reset}${white} $(t exiting)${reset}"
   tput cnorm 2>/dev/null || true
   exit 0
 }
@@ -82,33 +250,39 @@ banner() {
   write "  ${muted}| | | | | |   <  \ V  V /  __/ |_) |${reset}"
   write "  ${muted}|_| |_| |_|_|\_\  \_/\_/ \___|_.__/ ${reset}"
   enter
-  write "${muted}mkweb es un creador de proyectos para web${reset}"
+  write "${muted}$(t banner_tagline)${reset}"
   enter
 }
 
 show_help() {
-  info "${white}Usage: ./mkweb ${reset}${muted}-t ${reset}${white}<template> ${reset}${muted}[options]${reset}"
+  info "${white}$(t usage): ./mkweb ${reset}${muted}-t ${reset}${white}<template> ${reset}${muted}[options]${reset}"
   enter
 
-  write "${white}Templates:${reset}"
+  write "${white}$(t templates_title)${reset}"
   write "    ${purple}vanilla${reset}      ${yellow}Vanilla JavaScript${reset}"
   write "    ${purple}vanilla-ts${reset}   ${yellow}Vanilla TypeScript${reset}"
   write "    ${purple}phaser${reset}       ${blue}Phaser JavaScript${reset}"
   write "    ${purple}phaser-ts${reset}    ${blue}Phaser TypeScript${reset}"
   enter
 
-  write "${white}Options:${reset}"
-  write "    ${purple}-t, --template${reset} <template>  ${muted}Project template${reset}"
-  write "    ${purple}-n, --name${reset} <name>          ${muted}Project name${reset}"
-  write "    ${purple}-h, --help${reset}                 ${muted}Show this help panel${reset}"
+  write "${white}$(t options_title)${reset}"
+  write "    ${purple}-t, --template${reset} <template>  ${muted}$(t opt_template)${reset}"
+  write "    ${purple}-n, --name${reset} <name>          ${muted}$(t opt_name)${reset}"
+  write "    ${purple}-h, --help${reset}                 ${muted}$(t opt_help)${reset}"
   enter
 
-  write "${white}Examples:${reset}"
+  write "${white}$(t lang_title)${reset}"
+  write "    ${purple}lang set <en|es>${reset}  ${muted}$(t help_lang)${reset}"
+  write "    ${purple}lang get${reset}          ${muted}$(t help_lang_get)${reset}"
+  enter
+
+  write "${white}$(t examples_title)${reset}"
   write "    ${cyan}./mkweb -t vanilla --name my-project${reset}"
   write "    ${cyan}./mkweb -t phaser-ts -n my-game${reset}"
   write "    ${cyan}./mkweb -t vanilla${reset}"
   enter
 }
+
 
 # if [[ -e "$project_name" ]]; then
 #   error "Directory already exists: $project_name"
@@ -420,31 +594,31 @@ EOF
 # ======== file contents (based on vite-template-ts/ and phaser-template-ts/) =========
 
 prompt_template() {
-  write "${white}Available templates:${reset}"
+  write "${white}$(t available_templates)${reset}"
   write "    ${purple}vanilla${reset}      ${yellow}Vanilla JavaScript${reset}"
   write "    ${purple}vanilla-ts${reset}   ${yellow}Vanilla TypeScript${reset}"
   write "    ${purple}phaser${reset}       ${blue}Phaser JavaScript${reset}"
   write "    ${purple}phaser-ts${reset}    ${blue}Phaser TypeScript${reset}"
   enter
   while true; do
-    read -rp "◇ Template [vanilla/vanilla-ts/phaser/phaser-ts]: " TEMPLATE || {
-      error "Template is required"
+    read -rp "$(t prompt_template "vanilla/vanilla-ts/phaser/phaser-ts")" TEMPLATE || {
+      error "$(t template_required)"
       exit 1
     }
     case "$TEMPLATE" in
       vanilla | vanilla-ts | phaser | phaser-ts) break ;;
-      *) error "Unknown template: $TEMPLATE. Choose one of: vanilla, vanilla-ts, phaser, phaser-ts" ;;
+      *) error "$(t unknown_template_choose "$TEMPLATE" "vanilla, vanilla-ts, phaser, phaser-ts")" ;;
     esac
   done
 }
 
 prompt_project_name() {
-  read -rp "◇ Project name: " PROJECT_NAME || {
-    error "Project name is required"
+  read -rp "$(t project_name_prompt)" PROJECT_NAME || {
+    error "$(t project_name_required)"
     exit 1
   }
   if [[ -z "$PROJECT_NAME" ]]; then
-    error "Project name is required"
+    error "$(t project_name_required)"
     exit 1
   fi
 }
@@ -864,12 +1038,12 @@ create_project() {
   PROJECT_FOLDER="$PROJECT_NAME"
 
   if [[ -e "$PROJECT_FOLDER" ]]; then
-    error "Directory already exists: $PROJECT_FOLDER"
+    error "$(t dir_exists "$PROJECT_FOLDER")"
     exit 1
   fi
 
-  info "$TEMPLATE template selected"
-  info "project folder: $PROJECT_NAME"
+  info "$(t template_selected "$TEMPLATE")"
+  info "$(t project_folder "$PROJECT_NAME")"
 
   case "$TEMPLATE" in
     vanilla | vanilla-ts)
@@ -898,20 +1072,52 @@ create_project() {
   # Keep empty asset folders in git
   find "$PROJECT_FOLDER" -type d -empty -exec touch "{}/.gitkeep" \;
 
-  success "Project '$PROJECT_NAME' created with template '$TEMPLATE'"
+  success "$(t project_created "$PROJECT_NAME" "$TEMPLATE")"
   write "  ${muted}cd ${PROJECT_NAME} && npm install && npm run dev${reset}"
 }
 
 # ======== entry point =========
 
 init() {
+  resolve_lang
+
+  # Comandos de idioma: `lang set <lang>`, `lang get` y `setlang <lang>`.
+  if [[ "${1:-}" == "lang" ]]; then
+    case "${2:-}" in
+      set)
+        if [[ -z "${3:-}" ]]; then
+          error "$(t lang_usage)"
+          exit 1
+        fi
+        set_language "$3"
+        exit 0
+        ;;
+      get)
+        printf '%s\n' "$(t lang_get_current "$LANG_CODE")"
+        exit 0
+        ;;
+      *)
+        error "$(t lang_usage)"
+        exit 1
+        ;;
+    esac
+  fi
+  if [[ "${1:-}" == "setlang" ]]; then
+    if [[ -z "${2:-}" ]]; then
+      error "$(t lang_usage)"
+      exit 1
+    fi
+    set_language "$2"
+    exit 0
+  fi
+
   trap 'tput cnorm 2>/dev/null || true' EXIT
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       -t | --template)
         if [[ -z "${2:-}" || "${2:-}" == -* ]]; then
-          error "Option $1 requires an argument"
+          error "$(t option_requires_arg "$1")"
           exit 1
         fi
 
@@ -920,7 +1126,7 @@ init() {
         ;;
       -n | --name)
         if [[ -z "${2:-}" || "${2:-}" == -* ]]; then
-          error "Option $1 requires an argument"
+          error "$(t option_requires_arg "$1")"
           exit 1
         fi
 
@@ -937,12 +1143,12 @@ init() {
         break
         ;;
       -*)
-        error "Unknown option: $1"
+        error "$(t unknown_option "$1")"
         show_help
         exit 1
         ;;
       *)
-        error "Unknown argument: $1"
+        error "$(t unknown_argument "$1")"
         show_help
         exit 1
         ;;
@@ -963,7 +1169,7 @@ init() {
   case "$TEMPLATE" in
     vanilla | vanilla-ts | phaser | phaser-ts) ;;
     *)
-      error "Unknown template: $TEMPLATE"
+      error "$(t unknown_template "$TEMPLATE")"
       exit 1
       ;;
   esac
@@ -977,7 +1183,7 @@ init() {
   fi
 
   if [[ -e "$PROJECT_NAME" ]]; then
-    error "Directory already exists: $PROJECT_NAME"
+    error "$(t dir_exists "$PROJECT_NAME")"
     exit 1
   fi
 

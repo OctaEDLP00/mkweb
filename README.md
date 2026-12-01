@@ -9,7 +9,7 @@ Requiere Go (ver versión en `go.mod`).
 ## Instalación
 
 ```sh
-go install github.com/OctaEDLP00/mkweb@v0.1.1   # última release 
+go install github.com/OctaEDLP00/mkweb@v0.1.1   # última release
 # o compilar local:
 go build -o mkweb .
 make build
@@ -55,18 +55,50 @@ mkweb version                             # versión del CLI
 mkweb completion bash                     # autocompletado (bash|zsh|fish|powershell)
 ```
 
+## Idioma / Language
+
+El CLI detecta el idioma del sistema (`LC_ALL`, `LC_MESSAGES`, `LANG`,
+`LANGUAGE`; los locales `es*` usan español y el resto cae a inglés). Se puede
+sobrescribir de forma persistente:
+
+```sh
+mkweb lang get        # idioma actual
+mkweb lang set es     # guardar español (o: mkweb setlang es)
+mkweb setlang en      # alias directo
+```
+
+El override se guarda en `os.UserConfigDir()/mkweb/config.json`
+(`~/.config/mkweb/config.json` en Linux, `%AppData%\mkweb\config.json` en
+Windows) y tiene prioridad sobre el locale del sistema. Para volver a la
+detección automática, borrá ese archivo (o su entrada `language`).
+
+Los ports `mkweb.sh` y `mkweb.ps1` replican la misma precedencia (config del
+usuario > locale del sistema > inglés) y los mismos comandos:
+
+```sh
+./mkweb.sh lang get          # idioma actual
+./mkweb.sh lang set es       # guardar español
+./mkweb.sh setlang en        # alias directo
+```
+
+```powershell
+./mkweb.ps1 lang get
+./mkweb.ps1 lang set es
+./mkweb.ps1 setlang en
+```
+
 ## Gestores (`--pm`/`-p`)
 
-| Gestores    |       |
-|--------------|------|
+| Gestores  |    |
+|-----------|----|
 | `pnpm`    | ✅ |
-| `npm` | ✅ |
-| `yarn`     | ✅ |
-| `bun`  | ✅ |
-| `nube`  | ✅ |
-| `nub`  | ✅ |
-| `utoo`  | ✅ |
-| `upm`  | ✅ |
+| `npm`     | ✅ |
+| `yarn`    | ✅ |
+| `bun`     | ✅ |
+| `nube`    | ✅ |
+| `nub`     | ✅ |
+| `utoo`    | ✅ |
+| `upm`     | ✅ |
 
 El `package.json` generado incluye `"packageManager": "<pm>@<semver>"` con la
 versión **instalada** (`<pm> --version`; para `npm` refleja el npm del Node
@@ -94,12 +126,14 @@ npm run dev   # con el gestor que elegiste
 
 ## Estructura del repo
 
-- `cmd/` — comandos Cobra (`create`, `list`, `version`).
+- `cmd/` — comandos Cobra (`create`, `list`, `version`, `lang`/`setlang`).
 - `internal/templates/` — registry + catálogo (`variants/common/` para archivos base
   y `variants/<tech>/<lang>/` para cada plantilla, renderizadas como `text/template`
   con `{{.ProjectName}}` y `{{.Template}}`).
 - `internal/generator/` — motor que crea carpetas y escribe los archivos.
-- `internal/config/` — versión y defaults. `internal/ui/` — mensajes y prompts.
+- `internal/i18n/` — idioma activo (config → locale → `en`) y catálogos en/es.
+- `internal/config/` — versión, defaults y persistencia (`lang`, archivo de config).
+  `internal/ui/` — mensajes y prompts.
 
 Para agregar una tecnología nueva, ver `AGENTS.md` (sección Plantillas).
 

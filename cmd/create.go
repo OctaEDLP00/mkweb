@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/OctaEDLP00/mkweb/internal/generator"
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
 	"github.com/OctaEDLP00/mkweb/internal/pm"
 	"github.com/OctaEDLP00/mkweb/internal/templates"
 	"github.com/OctaEDLP00/mkweb/internal/ui"
@@ -20,15 +21,9 @@ var (
 
 var createCmd = &cobra.Command{
 	Use:   "create [name]",
-	Short: "Generar un proyecto",
-	Long: `Genera un proyecto con la plantilla indicada.
-
-Ejemplos:
-  mkweb create my-game --template phaser-ts --pm pnpm
-  mkweb create my-game --template phaser
-  mkweb create mi-app --template vanilla-ts --pm bun --install
-  mkweb create                        (modo interactivo)`,
-	Args: cobra.MaximumNArgs(1),
+	Short: i18n.M().CreateShort,
+	Long:  i18n.M().CreateLong,
+	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := createName
 		if len(args) > 0 && name == "" {
@@ -57,8 +52,9 @@ Ejemplos:
 		}
 
 		if !templates.IsValid(template) {
-			ui.Error(fmt.Sprintf("Unknown template: %s", template))
-			return fmt.Errorf("unknown template: %s", template)
+			msg := fmt.Sprintf(i18n.M().UnknownTemplate, template)
+			ui.Error(msg)
+			return fmt.Errorf("%s", msg)
 		}
 
 		if name == "" {
@@ -80,8 +76,9 @@ Ejemplos:
 		}
 
 		if !pm.IsValid(pmName) {
-			ui.Error(fmt.Sprintf("Unknown package manager: %s", pmName))
-			return fmt.Errorf("unknown package manager: %s", pmName)
+			msg := fmt.Sprintf(i18n.M().UnknownPM, pmName)
+			ui.Error(msg)
+			return fmt.Errorf("%s", msg)
 		}
 
 		// Resuelve "<pm>@<semver>" con la versión instalada. Para npm,
@@ -89,7 +86,7 @@ Ejemplos:
 		// está instalado se genera sin el campo packageManager.
 		spec, err := pm.Resolve(pmName)
 		if err != nil {
-			ui.Warning(fmt.Sprintf("%s no está instalado: se genera sin campo packageManager", pmName))
+			ui.Warning(fmt.Sprintf(i18n.M().PMFallback, pmName))
 			spec = ""
 		}
 
@@ -110,11 +107,11 @@ Ejemplos:
 		}
 
 		if doInstall {
-			ui.Info(fmt.Sprintf("Instalando dependencias con %s...", pmName))
+			ui.Info(fmt.Sprintf(i18n.M().InstallingDeps, pmName))
 			if err := pm.Install(name, pmName); err != nil {
 				return err
 			}
-			ui.Success("Dependencias instaladas")
+			ui.Success(i18n.M().DepsInstalled)
 			ui.NextStepsInstalled(name, pmName)
 			return nil
 		}
@@ -125,9 +122,9 @@ Ejemplos:
 }
 
 func init() {
-	createCmd.Flags().StringVarP(&createTemplate, "template", "t", "", "Project template (vanilla, vanilla-ts, phaser, phaser-ts)")
-	createCmd.Flags().StringVarP(&createName, "name", "n", "", "Project name")
-	createCmd.Flags().StringVarP(&createPM, "pm", "p", "", "Package manager (pnpm, npm, yarn, bun, nube, nub, utoo, upm)")
-	createCmd.Flags().BoolVar(&createInstall, "install", false, "Instalar dependencias tras crear el proyecto")
+	createCmd.Flags().StringVarP(&createTemplate, "template", "t", "", i18n.M().CreateFlagTemplate)
+	createCmd.Flags().StringVarP(&createName, "name", "n", "", i18n.M().CreateFlagName)
+	createCmd.Flags().StringVarP(&createPM, "pm", "p", "", i18n.M().CreateFlagPM)
+	createCmd.Flags().BoolVar(&createInstall, "install", false, i18n.M().CreateFlagInstall)
 	rootCmd.AddCommand(createCmd)
 }

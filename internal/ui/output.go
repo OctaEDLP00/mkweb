@@ -1,6 +1,10 @@
 package ui
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/OctaEDLP00/mkweb/internal/i18n"
+)
 
 // Enter imprime una línea en blanco.
 func Enter() {
@@ -40,7 +44,7 @@ func Banner() {
 	Write("  " + Muted + "| | | | | |   <  \\ V  V /  __/ |_) |" + Reset)
 	Write("  " + Muted + "|_| |_| |_|_|\\_\\  \\_/\\_/ \\___|_.__/ " + Reset)
 	Enter()
-	Write(Muted + "mkweb es un creador de proyectos para web" + Reset)
+	Write(Muted + i18n.M().BannerTagline + Reset)
 	Enter()
 }
 
