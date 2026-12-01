@@ -9,10 +9,8 @@ export class Preloader extends Scene {
 
   preload() {
     this.load.setPath("assets/");
-
     this.load.image("volume-icon", "ui/volume-icon.png");
     this.load.image("volume-icon_off", "ui/volume-icon_off.png");
-
     this.load.audio("theme-song", "audio/fat-caps-audionatix.mp3");
     this.load.audio("whoosh", "audio/whoosh.mp3");
     this.load.audio("card-flip", "audio/card-flip.mp3");
@@ -28,9 +26,7 @@ export class Preloader extends Scene {
     this.load.image("card-3", "cards/card-3.png");
     this.load.image("card-4", "cards/card-4.png");
     this.load.image("card-5", "cards/card-5.png");
-
     this.load.image("heart", "ui/heart.png");
-
   }
 
   create() {
